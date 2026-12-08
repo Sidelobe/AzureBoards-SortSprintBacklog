@@ -7,11 +7,21 @@ import sys
 import requests
 import base64
 import json
+import re
 from collections import namedtuple
 
 # Maximum number of work items / operations the Azure DevOps batch APIs
 # ('workitemsbatch' and '$batch') accept in a single request.
 AZURE_BATCH_MAX_SIZE = 200
+
+def prio_rank(value):
+        """
+        Convert a priority field value to a sortable number (lower = more important).
+        Handles integers (2), numeric strings ("2") and picklist strings ("2 - High").
+        Missing or unparsable values sort last.
+        """
+        m = re.match(r'\s*(\d+)', str(value))
+        return int(m.group(1)) if m else 99
 
 def sort_work_item_table(work_item_ancestry_table):
         """
@@ -35,8 +45,8 @@ def sort_work_item_table(work_item_ancestry_table):
                                                     x.item_type != 'Bug', 
                                                     x.item_type != 'Planning Item' and x.grandparent_stackrank is not None and int(x.grandparent_stackrank), 
                                                     x.grandparent_stackrank is not None and int(x.grandparent_stackrank),
-                                                    x.parent_prio is not None and int(x.parent_prio),
-                                                    x.item_prio is not None and int(x.item_prio)),
+                                                    prio_rank(x.parent_prio),
+                                                    prio_rank(x.item_prio)),
                                     reverse=False)
 
 class StackRankSorter():
